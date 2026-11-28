@@ -48,7 +48,18 @@ RTP_VARS = {
     HEAD_LOOK_INTERACT = CreateClientConVar("rtp_head_look_interactables", "1", true, false),
     HEAD_LOOK_RANGE = CreateClientConVar("rtp_head_look_range", "250", true, false),
     HEAD_LOOK_MAX_ANGLE = CreateClientConVar("rtp_head_look_max_angle", "40", true, false),
-    HEAD_LOOK_SPEED = CreateClientConVar("rtp_head_look_speed", "6", true, false)
+    HEAD_LOOK_SPEED = CreateClientConVar("rtp_head_look_speed", "6", true, false),
+
+    -- Keep first-person weapon recoil / view kick on the third-person camera
+    RECOIL = CreateClientConVar("rtp_camera_recoil", "1", true, false),
+    RECOIL_SCALE = CreateClientConVar("rtp_camera_recoil_scale", "1.0", true, false),
+
+    -- Crosshair shake at low health
+    LOWHP_SHAKE = CreateClientConVar("rtp_crosshair_lowhp_shake", "1", true, false),
+    LOWHP_THRESHOLD = CreateClientConVar(
+        "rtp_crosshair_lowhp_threshold", "30", true, false, "Health percentage below which the crosshair shakes"
+    ),
+    LOWHP_INTENSITY = CreateClientConVar("rtp_crosshair_lowhp_intensity", "4", true, false)
 }
 
 -- Convenient command for binding (bind x rtp_toggle)

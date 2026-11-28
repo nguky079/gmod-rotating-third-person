@@ -652,4 +652,99 @@ describe("Rotating Third Person Autorun Logic", function()
             assert.spy(manipSpy).was_not.called()
         end)
     end)
+    describe("first-person recoil on the third-person camera", function()
+        it("should add engine view punch to the camera angles", function()
+            local ply = LocalPlayer()
+            hooks["CalcView"](ply, Vector(0,0,64), Angle(0,0,0), 90) -- init
+            RTP.State.CameraAngles = Angle(10, 45, 0)
+            ply.GetViewPunchAngles = function() return Angle(-3, 1, 0) end
+
+            local view = hooks["CalcView"](ply, Vector(0,0,64), Angle(0,0,0), 90)
+
+            assert.are.equal(7, view.angles.pitch)
+            assert.are.equal(46, view.angles.yaw)
+            -- The kick must not leak into the persistent camera angles
+            assert.are.equal(10, RTP.State.CameraAngles.pitch)
+        end)
+
+        it("should add weapon CalcView kick and respect the scale", function()
+            local ply = LocalPlayer()
+            hooks["CalcView"](ply, Vector(0,0,64), Angle(0,0,0), 90) -- init
+            RTP.State.CameraAngles = Angle(0, 0, 0)
+            _G.RTP_VARS.RECOIL_SCALE.value = "0.5"
+            ply.GetActiveWeapon = function()
+                return {
+                    CalcView = function(self, p, pos, ang, fov)
+                        return pos, Angle(ang.pitch - 4, ang.yaw, ang.roll + 2), fov
+                    end
+                }
+            end
+
+            local view = hooks["CalcView"](ply, Vector(0,0,64), Angle(0,0,0), 90)
+
+            assert.are.equal(-2, view.angles.pitch)
+            assert.are.equal(1, view.angles.roll)
+        end)
+
+        it("should clamp extreme weapon view changes", function()
+            local ply = LocalPlayer()
+            ply.GetViewPunchAngles = function() return Angle(-90, 0, 0) end
+            local kick = RTP.GetViewKick(ply, Vector(0,0,0), Angle(0,0,0), 90)
+            assert.are.equal(-20, kick.pitch)
+        end)
+
+        it("should survive a weapon CalcView that errors", function()
+            local ply = LocalPlayer()
+            ply.GetActiveWeapon = function() return { CalcView = function() error("boom") end } end
+            local kick = RTP.GetViewKick(ply, Vector(0,0,0), Angle(0,0,0), 90)
+            assert.are.equal(0, kick.pitch)
+        end)
+
+        it("should not apply recoil when disabled", function()
+            local ply = LocalPlayer()
+            hooks["CalcView"](ply, Vector(0,0,64), Angle(0,0,0), 90) -- init
+            RTP.State.CameraAngles = Angle(0, 0, 0)
+            _G.RTP_VARS.RECOIL.value = "0"
+            ply.GetViewPunchAngles = function() return Angle(-3, 0, 0) end
+
+            local view = hooks["CalcView"](ply, Vector(0,0,64), Angle(0,0,0), 90)
+            assert.are.equal(0, view.angles.pitch)
+        end)
+    end)
+
+    describe("low health crosshair shake", function()
+        local function plyWithHealth(hp)
+            local ply = LocalPlayer()
+            ply.Health = function() return hp end
+            return ply
+        end
+
+        it("should not shake at healthy levels", function()
+            local x, y = RTP.GetCrosshairShake(plyWithHealth(80), 1.23)
+            assert.are.equal(0, x)
+            assert.are.equal(0, y)
+        end)
+
+        it("should shake below the threshold, stronger at lower health", function()
+            local maxAt = function(hp)
+                local m = 0
+                for i = 1, 200 do
+                    local x, y = RTP.GetCrosshairShake(plyWithHealth(hp), i * 0.037)
+                    m = math.max(m, math.abs(x), math.abs(y))
+                end
+                return m
+            end
+            local mild, severe = maxAt(25), maxAt(5)
+            assert.is_true(mild > 0)
+            assert.is_true(severe > mild)
+            assert.is_true(severe <= 4)
+        end)
+
+        it("should not shake when disabled", function()
+            _G.RTP_VARS.LOWHP_SHAKE.value = "0"
+            local x, y = RTP.GetCrosshairShake(plyWithHealth(5), 1.23)
+            assert.are.equal(0, x)
+            assert.are.equal(0, y)
+        end)
+    end)
 end)

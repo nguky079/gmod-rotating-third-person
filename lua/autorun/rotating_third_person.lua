@@ -221,6 +221,44 @@ hook.Add("CreateMove", "RTP.CreateMove", function(cmd)
     end
 end)
 
+-- ============================================================================
+-- Weapon recoil / view kick
+-- In first person the engine adds view punch (ply:GetViewPunchAngles) and weapons can
+-- shake the view through SWEP:CalcView. Our CalcView replaces the view entirely, so
+-- we collect those offsets and re-apply them on top of the third-person camera.
+-- ============================================================================
+
+local RECOIL_MAX_KICK = 20 -- Clamp per-axis kick so odd weapon CalcViews can't spin the camera
+
+function RTP.GetViewKick(ply, origin, angles, fov)
+    local kickP, kickY, kickR = 0, 0, 0
+
+    -- Engine view punch (HL2 weapons, most bases that call ply:ViewPunch)
+    if ply.GetViewPunchAngles then
+        local punch = ply:GetViewPunchAngles()
+        if punch then
+            kickP, kickY, kickR = punch.pitch, punch.yaw, punch.roll
+        end
+    end
+
+    -- Weapon-driven view effects (SWEP:CalcView), measured as a delta from the input angles
+    local wep = ply.GetActiveWeapon and ply:GetActiveWeapon()
+    if IsValid(wep) and isfunction(wep.CalcView) then
+        local ok, _, wepAng = pcall(wep.CalcView, wep, ply, Vector(origin), Angle(angles), fov)
+        if ok and wepAng then
+            kickP = kickP + math.AngleDifference(wepAng.pitch, angles.pitch)
+            kickY = kickY + math.AngleDifference(wepAng.yaw, angles.yaw)
+            kickR = kickR + math.AngleDifference(wepAng.roll, angles.roll)
+        end
+    end
+
+    return Angle(
+        math.Clamp(kickP, -RECOIL_MAX_KICK, RECOIL_MAX_KICK),
+        math.Clamp(kickY, -RECOIL_MAX_KICK, RECOIL_MAX_KICK),
+        math.Clamp(kickR, -RECOIL_MAX_KICK, RECOIL_MAX_KICK)
+    )
+end
+
 -- Calculate camera position
 hook.Add("CalcView", "RTP.CalcView", function(ply, origin, angles, fov)
     if not RTP.State.Initialized then InitState(ply) end
@@ -340,6 +378,19 @@ hook.Add("CalcView", "RTP.CalcView", function(ply, origin, angles, fov)
     local finalAngles = RTP.State.CameraAngles
     if not isActive then
         finalAngles = LerpAngle(RTP.State.TransitionProgress, angles, RTP.State.CameraAngles)
+    end
+
+    -- Re-apply first-person recoil on top of the camera (never written back into CameraAngles)
+    if RTP_VARS.RECOIL:GetBool() then
+        local scale = RTP_VARS.RECOIL_SCALE:GetFloat() * RTP.State.TransitionProgress
+        if scale ~= 0 then
+            local kick = RTP.GetViewKick(ply, origin, angles, fov)
+            finalAngles = Angle(
+                finalAngles.pitch + kick.pitch * scale,
+                finalAngles.yaw + kick.yaw * scale,
+                finalAngles.roll + kick.roll * scale
+            )
+        end
     end
 
     return {
@@ -550,6 +601,29 @@ hook.Add("ShouldDrawLocalPlayer", "RTP.DrawPlayer", function(ply)
     end
 end)
 
+-- Returns the crosshair shake offset (pixels) for the current health.
+-- Grows from 0 at the threshold to rtp_crosshair_lowhp_intensity at 0 HP.
+function RTP.GetCrosshairShake(ply, time)
+    if not RTP_VARS.LOWHP_SHAKE:GetBool() then return 0, 0 end
+
+    local maxHealth = ply.GetMaxHealth and ply:GetMaxHealth() or 100
+    if not maxHealth or maxHealth <= 0 then maxHealth = 100 end
+    local healthPct = ply:Health() / maxHealth * 100
+    local threshold = RTP_VARS.LOWHP_THRESHOLD:GetFloat()
+
+    if threshold <= 0 or healthPct >= threshold then return 0, 0 end
+
+    local severity = math.Clamp(1 - healthPct / threshold, 0, 1)
+    local amp = RTP_VARS.LOWHP_INTENSITY:GetFloat() * severity
+
+    -- Layered sines give an organic tremble; frequency rises as health drops
+    local t = time * (1 + severity)
+    local dx = (math.sin(t * 13.7) + math.sin(t * 29.3) * 0.5) / 1.5
+    local dy = (math.sin(t * 17.1 + 1.3) + math.sin(t * 31.9 + 0.7) * 0.5) / 1.5
+
+    return dx * amp, dy * amp
+end
+
 -- Function to draw custom crosshair
 local function DrawTraceCrossHair()
     local ply = LocalPlayer()
@@ -562,6 +636,10 @@ local function DrawTraceCrossHair()
 
     local trace = util.TraceLine(traceData)
     local pos = trace.HitPos:ToScreen()
+
+    local shakeX, shakeY = RTP.GetCrosshairShake(ply, RealTime())
+    pos.x = pos.x + shakeX
+    pos.y = pos.y + shakeY
 
     local r = RTP_VARS.CROSSHAIR_R:GetInt()
     local g = RTP_VARS.CROSSHAIR_G:GetInt()

@@ -14,6 +14,8 @@ The Third Person Rotating Camera is a Garry's Mod addon that completely overhaul
 [*] [b]Over-the-Shoulder Aiming:[/b] When you aim, the camera smoothly glides to a configurable shoulder offset and your shots converge on the crosshair. Switching shoulders mirrors the aim offset automatically.
 [*] [b]Classic Mode While Moving:[/b] Lock your character to the camera only while moving; the camera orbits freely when you stand still.
 [*] [b]Head Look-At:[/b] While moving, your character glances where the camera is looking, or at nearby buttons, doors, NPCs, players and pickups.
+[*] [b]First-Person Recoil in Third Person:[/b] Weapon view kick is carried over to the third-person camera, with adjustable strength.
+[*] [b]Low Health Crosshair Shake:[/b] The trace crosshair trembles when your health is low.
 [*] [b]Toggle Aim:[/b] Prefer not to hold the aim button? Enable Toggle Aim in the settings for single-click aiming.
 [*] [b]Invert Y-Axis Support:[/b] Built-in axis inversion for players who prefer traditional flight-stick style pitch control.
 [*] [b]Camera Sensitivity:[/b] Tune your over-the-shoulder look speed with a dedicated multiplier setting to compensate for the third-person parallax effect.
@@ -78,6 +80,11 @@ For server owners or power users, all variables can be configured via the consol
 [*] [b]rtp_head_look_range[/b] - Max distance at which interactables attract the character's gaze. Default: 250
 [*] [b]rtp_head_look_max_angle[/b] - Max angle the head may turn away from the body. Default: 40
 [*] [b]rtp_head_look_speed[/b] - How quickly the head turns towards its target. 0 = instant. Default: 6
+[*] [b]rtp_camera_recoil[/b] - Applies first-person weapon recoil to the third-person camera. Default: 1
+[*] [b]rtp_camera_recoil_scale[/b] - Multiplier for the camera recoil (0 = none). Default: 1.0
+[*] [b]rtp_crosshair_lowhp_shake[/b] - Shakes the trace crosshair at low health. Default: 1
+[*] [b]rtp_crosshair_lowhp_threshold[/b] - Health percentage below which the crosshair shakes. Default: 30
+[*] [b]rtp_crosshair_lowhp_intensity[/b] - Maximum crosshair shake in pixels. Default: 4
 [*] [b]rtp_crosshair_trace_position[/b] - Draws a custom dynamic crosshair showing true bullet trajectory. Default: 0
 [*] [b]rtp_crosshair_size[/b] - Adjusts the size of the custom crosshair. Default: 3
 [*] [b]rtp_crosshair_r/g/b/a[/b] - Adjusts the color (RGBA) of the custom crosshair. Default: 255/230/0/240

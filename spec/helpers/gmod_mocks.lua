@@ -150,9 +150,14 @@ _G.LocalPlayer = function()
         GetShootPos = function() return Vector(0,0,64) end,
         GetAimVector = function() return Vector(1,0,0) end,
         GetViewOffset = function() return Vector(0,0,64) end,
-        GetCurrentViewOffset = function() return Vector(0,0,64) end
+        GetCurrentViewOffset = function() return Vector(0,0,64) end,
+        Health = function() return 100 end,
+        GetMaxHealth = function() return 100 end,
+        GetViewPunchAngles = function() return Angle(0,0,0) end,
+        GetActiveWeapon = function() return nil end
     }
 end
+_G.isfunction = function(v) return type(v) == "function" end
 _G.IsValid = function(ent) return ent ~= nil end
 
 -- Hooks

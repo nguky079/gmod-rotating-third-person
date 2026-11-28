@@ -37,6 +37,8 @@ Whether you're engaging in sandbox play or exploring maps, this addon offers unp
 * **Over-the-Shoulder Aiming:** When you aim, the camera smoothly glides from its regular position to a tighter shoulder offset (distance, side and height are all configurable), and your shots converge on the point under the crosshair. Switching shoulders mirrors the aim offset automatically.
 * **Classic Mode While Moving:** Optionally lock your character to the camera direction only while moving — when standing still the camera orbits freely around your character.
 * **Head Look-At:** While moving, your character slightly turns their head towards where the camera is looking, or glances at nearby buttons, doors, NPCs, players and pickups within a configurable range.
+* **First-Person Recoil in Third Person:** Weapon view kick (view punch and weapon camera effects) is carried over to the third-person camera, with an adjustable strength.
+* **Low Health Crosshair Shake:** The trace crosshair trembles when your health drops below a configurable threshold, getting stronger the closer you are to death.
 * **Toggle Aim:** Prefer not to hold the aim button? Enable Toggle Aim in the settings for single-click aiming.
 * **Invert Y-Axis Support:** Built-in axis inversion for players who prefer traditional flight-stick style pitch control.
 * **Camera Sensitivity:** Tune your over-the-shoulder look speed with a dedicated multiplier setting to compensate for the third-person parallax effect.
@@ -120,6 +122,11 @@ For server owners or power users, all variables can be configured via the consol
 | `rtp_head_look_range` | Max distance at which interactables attract the character's gaze. | `250` |
 | `rtp_head_look_max_angle` | Max angle (degrees) the head may turn away from the body. | `40` |
 | `rtp_head_look_speed` | How quickly the head turns towards its target. 0 = instant. | `6` |
+| `rtp_camera_recoil` | Applies first-person weapon recoil / view kick to the third-person camera. | `1` |
+| `rtp_camera_recoil_scale` | Multiplier for the recoil applied to the camera (0 = none). | `1.0` |
+| `rtp_crosshair_lowhp_shake` | Shakes the trace crosshair at low health. | `1` |
+| `rtp_crosshair_lowhp_threshold` | Health percentage below which the crosshair starts shaking. | `30` |
+| `rtp_crosshair_lowhp_intensity` | Maximum crosshair shake in pixels (reached near 0 HP). | `4` |
 | `rtp_crosshair_trace_position` | Draws a custom dynamic crosshair showing true bullet trajectory. | `0` |
 | `rtp_crosshair_size` | Adjusts the size of the custom crosshair. | `3` |
 | `rtp_crosshair_r`, `g`, `b`, `a` | Adjusts the color (RGBA) of the custom crosshair. | `255, 230, 0, 240` |

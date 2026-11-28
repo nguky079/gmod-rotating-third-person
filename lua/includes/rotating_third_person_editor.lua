@@ -346,6 +346,27 @@ local function DrawAimLookSettings()
     Editor.PANEL.HeadLookSpeed = DrawScratchBlock(
         "rtp_ui_head_look_speed", 0, 20, "rtp_head_look_speed", "rtp_tip_head_look_speed"
     )
+
+    Editor.PANEL.IsRecoil = DrawCheckBox(
+        "rtp_ui_recoil", "rtp_camera_recoil", "rtp_tip_recoil"
+    )
+    Editor.PANEL.RecoilScale = DrawScratchBlock(
+        "rtp_ui_recoil_scale", 0, 3, "rtp_camera_recoil_scale", "rtp_tip_recoil_scale"
+    )
+    local recoilScale = GetConVar( "rtp_camera_recoil_scale" ):GetFloat()
+    Editor.PANEL.RecoilScale.numberScratch:SetDecimals( 2 )
+    Editor.PANEL.RecoilScale.numberScratch:SetValue( recoilScale )
+    Editor.PANEL.RecoilScale.textEntry:SetValue( recoilScale )
+
+    Editor.PANEL.IsLowHpShake = DrawCheckBox(
+        "rtp_ui_lowhp_shake", "rtp_crosshair_lowhp_shake", "rtp_tip_lowhp_shake"
+    )
+    Editor.PANEL.LowHpThreshold = DrawScratchBlock(
+        "rtp_ui_lowhp_threshold", 1, 100, "rtp_crosshair_lowhp_threshold", "rtp_tip_lowhp_threshold"
+    )
+    Editor.PANEL.LowHpIntensity = DrawScratchBlock(
+        "rtp_ui_lowhp_intensity", 0, 20, "rtp_crosshair_lowhp_intensity", "rtp_tip_lowhp_intensity"
+    )
 end
 
 local function ResetScratch( block, variable, value )
@@ -377,6 +398,17 @@ local function ResetAimLookSettings()
     ResetScratch( Editor.PANEL.HeadLookRange, "rtp_head_look_range", 250 )
     ResetScratch( Editor.PANEL.HeadLookMaxAngle, "rtp_head_look_max_angle", 40 )
     ResetScratch( Editor.PANEL.HeadLookSpeed, "rtp_head_look_speed", 6 )
+
+    ResetCheckBox( Editor.PANEL.IsRecoil, "rtp_camera_recoil", true )
+    RunConsoleCommand( "rtp_camera_recoil_scale", "1" )
+    if Editor.PANEL.RecoilScale then
+        Editor.PANEL.RecoilScale.textEntry:SetValue( 1 )
+        Editor.PANEL.RecoilScale.numberScratch:SetValue( 1 )
+    end
+
+    ResetCheckBox( Editor.PANEL.IsLowHpShake, "rtp_crosshair_lowhp_shake", true )
+    ResetScratch( Editor.PANEL.LowHpThreshold, "rtp_crosshair_lowhp_threshold", 30 )
+    ResetScratch( Editor.PANEL.LowHpIntensity, "rtp_crosshair_lowhp_intensity", 4 )
 end
 
 local function ResetSettings()
