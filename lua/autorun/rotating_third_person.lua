@@ -230,6 +230,38 @@ end)
 
 local RECOIL_MAX_KICK = 20 -- Clamp per-axis kick so odd weapon CalcViews can't spin the camera
 
+local function AlwaysFalse() return false end
+
+-- Calls SWEP:CalcView as if we were in first person and returns the resulting angles (or nil).
+-- Many weapon bases (ARC9, others) skip their camera effects entirely when
+-- ply:ShouldDrawLocalPlayer() is true - which it always is in third person - so the
+-- check is temporarily forced to false for the duration of the call.
+function RTP.CallWeaponCalcView(wep, ply, origin, angles, fov)
+    local plyMeta = FindMetaTable and FindMetaTable("Player")
+    local oldShouldDraw = plyMeta and plyMeta.ShouldDrawLocalPlayer
+    if oldShouldDraw then plyMeta.ShouldDrawLocalPlayer = AlwaysFalse end
+
+    -- ARC9 also adds camera-bone motion and walk bob that are only updated while the
+    -- first-person viewmodel is drawn. In third person they'd be frozen at their last
+    -- value (a permanent tilt), so neutralise them and keep only the recoil kick.
+    local arc9Saved
+    if wep.ARC9 then
+        arc9Saved = { vmAngles = wep.StoredVMAngles, bobVelocity = wep.ViewModelBobVelocity }
+        wep.StoredVMAngles = nil
+        wep.ViewModelBobVelocity = 0
+    end
+
+    local ok, _, wepAng = pcall(wep.CalcView, wep, ply, Vector(origin), Angle(angles), fov)
+
+    if arc9Saved then
+        wep.StoredVMAngles = arc9Saved.vmAngles
+        wep.ViewModelBobVelocity = arc9Saved.bobVelocity
+    end
+    if oldShouldDraw then plyMeta.ShouldDrawLocalPlayer = oldShouldDraw end
+
+    if ok then return wepAng end
+end
+
 function RTP.GetViewKick(ply, origin, angles, fov)
     local kickP, kickY, kickR = 0, 0, 0
 
@@ -244,8 +276,8 @@ function RTP.GetViewKick(ply, origin, angles, fov)
     -- Weapon-driven view effects (SWEP:CalcView), measured as a delta from the input angles
     local wep = ply.GetActiveWeapon and ply:GetActiveWeapon()
     if IsValid(wep) and isfunction(wep.CalcView) then
-        local ok, _, wepAng = pcall(wep.CalcView, wep, ply, Vector(origin), Angle(angles), fov)
-        if ok and wepAng then
+        local wepAng = RTP.CallWeaponCalcView(wep, ply, origin, angles, fov)
+        if wepAng then
             kickP = kickP + math.AngleDifference(wepAng.pitch, angles.pitch)
             kickY = kickY + math.AngleDifference(wepAng.yaw, angles.yaw)
             kickR = kickR + math.AngleDifference(wepAng.roll, angles.roll)

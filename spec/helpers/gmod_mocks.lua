@@ -158,6 +158,11 @@ _G.LocalPlayer = function()
     }
 end
 _G.isfunction = function(v) return type(v) == "function" end
+
+_G.PlayerMeta = {}
+_G.FindMetaTable = function(name)
+    if name == "Player" then return _G.PlayerMeta end
+end
 _G.IsValid = function(ent) return ent ~= nil end
 
 -- Hooks

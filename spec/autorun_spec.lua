@@ -700,6 +700,64 @@ describe("Rotating Third Person Autorun Logic", function()
             assert.are.equal(0, kick.pitch)
         end)
 
+        it("should get kick from weapons that skip CalcView in third person (ARC9 style)", function()
+            local shouldDrawCalls = 0
+            _G.PlayerMeta.ShouldDrawLocalPlayer = function()
+                shouldDrawCalls = shouldDrawCalls + 1
+                return true
+            end
+            local ply = setmetatable(LocalPlayer(), { __index = _G.PlayerMeta })
+            local wep = {
+                CalcView = function(self, p, pos, ang, fov)
+                    if p:ShouldDrawLocalPlayer() then return end
+                    return pos, Angle(ang.pitch - 3, ang.yaw, ang.roll), fov
+                end
+            }
+            ply.GetActiveWeapon = function() return wep end
+
+            local kick = RTP.GetViewKick(ply, Vector(0,0,0), Angle(0,0,0), 90)
+
+            assert.are.equal(-3, kick.pitch)
+            -- The original method must be restored afterwards
+            assert.is_true(ply:ShouldDrawLocalPlayer())
+            _G.PlayerMeta.ShouldDrawLocalPlayer = nil
+        end)
+
+        it("should ignore stale ARC9 viewmodel camera motion but keep recoil", function()
+            local ply = LocalPlayer()
+            local stale = Angle(8, 0, 0)
+            local wep = {
+                ARC9 = true,
+                StoredVMAngles = stale,
+                ViewModelBobVelocity = 300,
+                CalcView = function(self, p, pos, ang, fov)
+                    local vm = self.StoredVMAngles or Angle(0, 0, 0)
+                    local bob = self.ViewModelBobVelocity > 0 and 5 or 0
+                    return pos, Angle(ang.pitch - 2 + vm.pitch, ang.yaw + bob, ang.roll), fov
+                end
+            }
+            ply.GetActiveWeapon = function() return wep end
+
+            local kick = RTP.GetViewKick(ply, Vector(0,0,0), Angle(0,0,0), 90)
+
+            assert.are.equal(-2, kick.pitch)
+            assert.are.equal(0, kick.yaw)
+            assert.are.equal(stale, wep.StoredVMAngles)
+            assert.are.equal(300, wep.ViewModelBobVelocity)
+        end)
+
+        it("should restore ShouldDrawLocalPlayer even if the weapon CalcView errors", function()
+            local original = function() return true end
+            _G.PlayerMeta.ShouldDrawLocalPlayer = original
+            local ply = LocalPlayer()
+            ply.GetActiveWeapon = function() return { CalcView = function() error("boom") end } end
+
+            RTP.GetViewKick(ply, Vector(0,0,0), Angle(0,0,0), 90)
+
+            assert.are.equal(original, _G.PlayerMeta.ShouldDrawLocalPlayer)
+            _G.PlayerMeta.ShouldDrawLocalPlayer = nil
+        end)
+
         it("should not apply recoil when disabled", function()
             local ply = LocalPlayer()
             hooks["CalcView"](ply, Vector(0,0,64), Angle(0,0,0), 90) -- init
