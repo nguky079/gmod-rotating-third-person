@@ -367,6 +367,17 @@ local function DrawAimLookSettings()
     Editor.PANEL.LowHpIntensity = DrawScratchBlock(
         "rtp_ui_lowhp_intensity", 0, 20, "rtp_crosshair_lowhp_intensity", "rtp_tip_lowhp_intensity"
     )
+
+    Editor.PANEL.IsStaggerSupport = DrawCheckBox(
+        "rtp_ui_stagger_support", "rtp_stagger_support", "rtp_tip_stagger_support"
+    )
+    Editor.PANEL.StaggerCamFollow = DrawScratchBlock(
+        "rtp_ui_stagger_cam_follow", 0, 1, "rtp_stagger_camera_follow", "rtp_tip_stagger_cam_follow"
+    )
+    local staggerFollow = GetConVar( "rtp_stagger_camera_follow" ):GetFloat()
+    Editor.PANEL.StaggerCamFollow.numberScratch:SetDecimals( 2 )
+    Editor.PANEL.StaggerCamFollow.numberScratch:SetValue( staggerFollow )
+    Editor.PANEL.StaggerCamFollow.textEntry:SetValue( staggerFollow )
 end
 
 local function ResetScratch( block, variable, value )
@@ -409,6 +420,13 @@ local function ResetAimLookSettings()
     ResetCheckBox( Editor.PANEL.IsLowHpShake, "rtp_crosshair_lowhp_shake", true )
     ResetScratch( Editor.PANEL.LowHpThreshold, "rtp_crosshair_lowhp_threshold", 30 )
     ResetScratch( Editor.PANEL.LowHpIntensity, "rtp_crosshair_lowhp_intensity", 4 )
+
+    ResetCheckBox( Editor.PANEL.IsStaggerSupport, "rtp_stagger_support", true )
+    RunConsoleCommand( "rtp_stagger_camera_follow", "0.5" )
+    if Editor.PANEL.StaggerCamFollow then
+        Editor.PANEL.StaggerCamFollow.textEntry:SetValue( 0.5 )
+        Editor.PANEL.StaggerCamFollow.numberScratch:SetValue( 0.5 )
+    end
 end
 
 local function ResetSettings()

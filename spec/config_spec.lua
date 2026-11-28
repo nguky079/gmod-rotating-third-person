@@ -44,6 +44,8 @@ describe("Rotating Third Person Configs", function()
         assert.is_true(RTP_VARS.LOWHP_SHAKE:GetBool())
         assert.are.equal(30, RTP_VARS.LOWHP_THRESHOLD:GetInt())
         assert.are.equal(4, RTP_VARS.LOWHP_INTENSITY:GetInt())
+        assert.is_true(RTP_VARS.STAGGER_SUPPORT:GetBool())
+        assert.are.equal(0.5, RTP_VARS.STAGGER_CAM_FOLLOW:GetFloat())
     end)
 
     it("should register rtp_toggle command", function()

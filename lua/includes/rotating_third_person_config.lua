@@ -59,7 +59,15 @@ RTP_VARS = {
     LOWHP_THRESHOLD = CreateClientConVar(
         "rtp_crosshair_lowhp_threshold", "30", true, false, "Health percentage below which the crosshair shakes"
     ),
-    LOWHP_INTENSITY = CreateClientConVar("rtp_crosshair_lowhp_intensity", "4", true, false)
+    LOWHP_INTENSITY = CreateClientConVar("rtp_crosshair_lowhp_intensity", "4", true, false),
+
+    -- Stagger support (wOS DynaBase Stagger Extension, or any addon using the RTP_IsBodyLocked hook)
+    STAGGER_SUPPORT = CreateClientConVar(
+        "rtp_stagger_support", "1", true, false, "Freeze body rotation and cancel aiming while staggered"
+    ),
+    STAGGER_CAM_FOLLOW = CreateClientConVar(
+        "rtp_stagger_camera_follow", "0.5", true, false, "How much the camera follows the head while staggered (0-1)"
+    )
 }
 
 -- Convenient command for binding (bind x rtp_toggle)
