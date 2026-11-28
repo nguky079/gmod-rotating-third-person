@@ -1,0 +1,12 @@
+{
+  "title": "Low Ready Sprint",
+  "type": "effects",
+  "tags": [
+    "realism",
+    "fun"
+  ],
+  "ignore": [
+    "README.md",
+    "addon.json"
+  ]
+}

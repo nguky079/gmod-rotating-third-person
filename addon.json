@@ -21,6 +21,7 @@
     ".luacov",
     "luacov.report.out",
     "assets/**/*",
-    "addon.json"
+    "addon.json",
+    "low_ready_sprint/**/*"
   ]
 }
