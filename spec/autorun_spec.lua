@@ -805,4 +805,164 @@ describe("Rotating Third Person Autorun Logic", function()
             assert.are.equal(0, y)
         end)
     end)
+
+    describe("stagger support", function()
+        local function moveCmd(forward)
+            return {
+                GetForwardMove = function() return forward end,
+                GetSideMove = function() return 0 end,
+                SetForwardMove = spy.new(function() end),
+                SetSideMove = spy.new(function() end),
+                SetViewAngles = spy.new(function() end),
+                KeyDown = function() return false end
+            }
+        end
+
+        local function staggered(value)
+            _G.wOS = { Stagger = { IsStaggered = function(self, p) return value end } }
+        end
+
+        before_each(function()
+            hooks["CalcView"](LocalPlayer(), Vector(0,0,0), Angle(0,0,0), 90) -- init
+            _G.RTP_VARS.STAGGER_SUPPORT.value = "1"
+            _G.RTP_VARS.STAGGER_CAM_FOLLOW.value = "0.5"
+            RTP.State.StaggerOffset = nil
+        end)
+
+        after_each(function()
+            _G.wOS = nil
+            _G.input.IsButtonDown = function() return false end
+        end)
+
+        it("should not lock the body without a stagger addon", function()
+            _G.wOS = nil
+            assert.is_false(RTP.IsBodyLocked(LocalPlayer()))
+        end)
+
+        it("should lock the body while the wOS stagger addon reports a stagger", function()
+            staggered(true)
+            assert.is_true(RTP.IsBodyLocked(LocalPlayer()))
+            staggered(false)
+            assert.is_false(RTP.IsBodyLocked(LocalPlayer()))
+        end)
+
+        it("should ignore staggers when stagger support is disabled", function()
+            staggered(true)
+            _G.RTP_VARS.STAGGER_SUPPORT.value = "0"
+            assert.is_false(RTP.IsBodyLocked(LocalPlayer()))
+        end)
+
+        it("should let other addons lock the body through RTP_IsBodyLocked", function()
+            _G.hook.Run = function(event) if event == "RTP_IsBodyLocked" then return true end end
+            assert.is_true(RTP.IsBodyLocked(LocalPlayer()))
+
+            staggered(true)
+            _G.hook.Run = function(event) if event == "RTP_IsBodyLocked" then return false end end
+            assert.is_false(RTP.IsBodyLocked(LocalPlayer()))
+        end)
+
+        it("should keep the body facing its stagger direction while moving", function()
+            staggered(true)
+            RTP.State.CameraAngles = Angle(0, 90, 0)
+            RTP.State.PlayerAngles = Angle(0, 0, 0)
+
+            local cmd = moveCmd(400)
+            hooks["CreateMove"](cmd)
+
+            assert.are.equal(0, RTP.State.PlayerAngles.yaw)
+            assert.is_false(RTP.State.IsMoving)
+            assert.spy(cmd.SetViewAngles).was.called_with(cmd, RTP.State.PlayerAngles)
+            -- Movement the stagger addon still allows stays camera-relative
+            assert.spy(cmd.SetForwardMove).was.called()
+        end)
+
+        it("should not rotate the body towards the aim while staggered", function()
+            staggered(true)
+            RTP.State.IsAiming = true
+            RTP.State.CameraAngles = Angle(0, 90, 0)
+            RTP.State.PlayerAngles = Angle(0, 0, 0)
+
+            hooks["CreateMove"](moveCmd(0))
+
+            assert.are.equal(0, RTP.State.PlayerAngles.yaw)
+        end)
+
+        it("should cancel aiming while staggered", function()
+            local cmd = { SetViewAngles = spy.new(function() end) }
+            _G.RTP_VARS.AIM_BUTTON.value = "108"
+            _G.RTP_VARS.TOGGLE_AIM.value = "0"
+            _G.input.IsButtonDown = function(btn) return btn == 108 end
+
+            hooks["InputMouseApply"](cmd, 0, 0, Angle(0, 0, 0))
+            assert.is_true(RTP.State.IsAiming)
+
+            staggered(true)
+            hooks["InputMouseApply"](cmd, 0, 0, Angle(0, 0, 0))
+            assert.is_false(RTP.State.IsAiming)
+        end)
+
+        it("should relax the head look-at while staggered", function()
+            local ply = LocalPlayer()
+            ply.LookupBone = function() return 6 end
+            ply.GetBoneMatrix = function()
+                return { GetAngles = function() return Angle(0, 0, 0) end }
+            end
+            ply.ManipulateBoneAngles = function() end
+            _G.RTP_VARS.HEAD_LOOK.value = "1"
+            _G.RTP_VARS.HEAD_LOOK_SPEED.value = "0"
+            RTP.State.IsMoving = true
+            RTP.State.IsAiming = false
+            RTP.State.PlayerAngles = Angle(0, 0, 0)
+            RTP.State.CameraAngles = Angle(0, 30, 0)
+
+            staggered(true)
+            RTP.UpdateHeadLook(ply, 0.016)
+            assert.are.equal(0, RTP.State.HeadLookYaw)
+        end)
+
+        describe("camera follow", function()
+            local function plyWithHead(headPos)
+                local ply = LocalPlayer()
+                ply.LookupBone = function() return 6 end
+                ply.GetBonePosition = function() return headPos end
+                return ply
+            end
+
+            it("should follow the head by the configured amount", function()
+                local offset = RTP.UpdateStaggerOffset(plyWithHead(Vector(10, 0, 64)), true, 1)
+                assert.are.equal(5, offset.x)
+                assert.are.equal(0, offset.z)
+            end)
+
+            it("should clamp how far the camera follows", function()
+                _G.RTP_VARS.STAGGER_CAM_FOLLOW.value = "1"
+                local offset = RTP.UpdateStaggerOffset(plyWithHead(Vector(200, 0, 64)), true, 1)
+                assert.is_true(math.abs(offset:Length() - 40) < 0.001)
+            end)
+
+            it("should ease back to the normal position after the stagger", function()
+                local ply = plyWithHead(Vector(10, 0, 64))
+                RTP.UpdateStaggerOffset(ply, true, 1)
+                local offset = RTP.UpdateStaggerOffset(ply, false, 0.016)
+                assert.is_true(offset.x > 0 and offset.x < 5)
+                offset = RTP.UpdateStaggerOffset(ply, false, 1)
+                assert.are.equal(0, offset.x)
+            end)
+
+            it("should not move the camera when follow is 0", function()
+                _G.RTP_VARS.STAGGER_CAM_FOLLOW.value = "0"
+                local offset = RTP.UpdateStaggerOffset(plyWithHead(Vector(10, 0, 64)), true, 1)
+                assert.are.equal(0, offset.x)
+            end)
+
+            it("should apply the offset to the camera origin while staggered", function()
+                staggered(true)
+                local ply = plyWithHead(Vector(10, 0, 64))
+                local base = hooks["CalcView"](LocalPlayer(), Vector(0,0,0), Angle(0,0,0), 90)
+                RTP.State.StaggerOffset = nil
+                local shifted = hooks["CalcView"](ply, Vector(0,0,0), Angle(0,0,0), 90)
+                assert.is_true(shifted.origin.x > base.origin.x)
+            end)
+        end)
+    end)
 end)

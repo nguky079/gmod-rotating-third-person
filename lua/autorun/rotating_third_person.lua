@@ -47,6 +47,55 @@ function RTP.ApplyCameraRelativeMove(cmd, moveDir, camYaw, bodyYaw)
     return targetYaw
 end
 
+-- ============================================================================
+-- Stagger / body lock support
+-- While another addon plays a full-body reaction (e.g. the wOS DynaBase Stagger
+-- Extension), the body must not be turned by the camera, aiming is cancelled and
+-- the head look-at is relaxed so it doesn't fight the animation.
+-- Other addons can opt in with: hook.Add("RTP_IsBodyLocked", id, function(ply) return true end)
+-- ============================================================================
+
+local STAGGER_FOLLOW_BONE = "ValveBiped.Bip01_Head1"
+local STAGGER_FOLLOW_MAX = 40   -- Max camera offset (units) from following the head
+local STAGGER_FOLLOW_SPEED = 8  -- How quickly the camera offset eases in and out
+
+function RTP.IsBodyLocked(ply)
+    if not RTP_VARS.STAGGER_SUPPORT:GetBool() then return false end
+    if not IsValid(ply) then return false end
+
+    local override = hook.Run("RTP_IsBodyLocked", ply)
+    if override ~= nil then return override == true end
+
+    local stagger = wOS and wOS.Stagger
+    if stagger and stagger.IsStaggered then
+        return stagger:IsStaggered(ply) == true
+    end
+
+    return false
+end
+
+-- Camera offset that follows the head's sway during a stagger, eased in and out.
+function RTP.UpdateStaggerOffset(ply, locked, dt)
+    local target = Vector(0, 0, 0)
+    local amount = math.Clamp(RTP_VARS.STAGGER_CAM_FOLLOW:GetFloat(), 0, 1)
+
+    if locked and amount > 0 and ply.LookupBone then
+        local bone = ply:LookupBone(STAGGER_FOLLOW_BONE)
+        local headPos = bone and ply:GetBonePosition(bone)
+        if headPos then
+            target = (headPos - ply:EyePos()) * amount
+            local len = target:Length()
+            if len > STAGGER_FOLLOW_MAX then
+                target = target * (STAGGER_FOLLOW_MAX / len)
+            end
+        end
+    end
+
+    local frac = math.Clamp(dt * STAGGER_FOLLOW_SPEED, 0, 1)
+    RTP.State.StaggerOffset = LerpVector(frac, RTP.State.StaggerOffset or Vector(0, 0, 0), target)
+    return RTP.State.StaggerOffset
+end
+
 local function InitState(ply)
     if not IsValid(ply) then return end
     RTP.State.CameraOrigin = ply:EyePos()
@@ -94,6 +143,8 @@ hook.Add("InputMouseApply", "RTP.InputMouseApply", function(cmd, x, y, ang)
     -- Always update aiming state, even if we are temporarily in first person
     if RTP_VARS.ENABLED:GetBool() and IsValid(ply) and ply:Alive() and not ply:InVehicle() then
         UpdateAimState()
+        -- A stagger knocks the player out of aiming (and out of the Hybrid first-person scope)
+        if RTP.IsBodyLocked(ply) then RTP.State.IsAiming = false end
     end
 
     if not IsAddonActive(ply) then return end
@@ -156,6 +207,17 @@ hook.Add("CreateMove", "RTP.CreateMove", function(cmd)
     local moveDir = Vector(cmd:GetForwardMove(), -cmd:GetSideMove(), 0)
     local isMoving = moveDir:Length2D() > 0
     RTP.State.IsMoving = isMoving
+
+    -- Staggered: keep the body facing where it was hit so the reaction plays in the
+    -- right direction. Any movement the stagger addon still allows stays camera-relative.
+    if RTP.IsBodyLocked(ply) then
+        RTP.State.IsMoving = false
+        cmd:SetViewAngles(RTP.State.PlayerAngles)
+        if isMoving then
+            RTP.ApplyCameraRelativeMove(cmd, moveDir, RTP.State.CameraAngles.yaw, RTP.State.PlayerAngles.yaw)
+        end
+        return
+    end
 
     if RTP.State.IsAiming then
         local aimRotSpeed = RTP_VARS.AIM_ROT_SPEED:GetInt()
@@ -356,6 +418,7 @@ hook.Add("CalcView", "RTP.CalcView", function(ply, origin, angles, fov)
     -- strictly into our camUp lerping system.
     local viewZDiff = ply:GetViewOffset().z - ply:GetCurrentViewOffset().z
     local cameraBaseOrigin = origin + Vector(0, 0, viewZDiff)
+        + RTP.UpdateStaggerOffset(ply, RTP.IsBodyLocked(ply), FrameTime())
 
     -- Trace from true player eyes (origin) to the desired camera spot
     -- to prevent starting the trace inside a ceiling on low ceiling maps.
@@ -577,6 +640,7 @@ function RTP.UpdateHeadLook(ply, dt)
         and RTP.State.TransitionProgress > 0.15
         and RTP.State.IsMoving
         and not RTP.State.IsAiming
+        and not RTP.IsBodyLocked(ply)
 
     local targetYaw, targetPitch = 0, 0
 
