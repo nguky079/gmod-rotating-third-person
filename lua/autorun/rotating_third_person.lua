@@ -74,6 +74,19 @@ function RTP.IsBodyLocked(ply)
     return false
 end
 
+-- Yaw the locked body should face (e.g. a knockdown turns the player to face the
+-- attacker), or nil to keep the current body yaw.
+-- Other addons can supply one with: hook.Add("RTP_GetLockedYaw", id, function(ply) return yaw end)
+function RTP.GetLockedYaw(ply)
+    local yaw = hook.Run("RTP_GetLockedYaw", ply)
+    if yaw ~= nil then return yaw end
+
+    local stagger = wOS and wOS.Stagger
+    if stagger and stagger.GetLockedYaw then
+        return stagger:GetLockedYaw(ply)
+    end
+end
+
 -- Camera offset that follows the head's sway during a stagger, eased in and out.
 function RTP.UpdateStaggerOffset(ply, locked, dt)
     local target = Vector(0, 0, 0)
@@ -212,6 +225,8 @@ hook.Add("CreateMove", "RTP.CreateMove", function(cmd)
     -- right direction. Any movement the stagger addon still allows stays camera-relative.
     if RTP.IsBodyLocked(ply) then
         RTP.State.IsMoving = false
+        local lockedYaw = RTP.GetLockedYaw(ply)
+        if lockedYaw then RTP.State.PlayerAngles.yaw = lockedYaw end
         cmd:SetViewAngles(RTP.State.PlayerAngles)
         if isMoving then
             RTP.ApplyCameraRelativeMove(cmd, moveDir, RTP.State.CameraAngles.yaw, RTP.State.PlayerAngles.yaw)

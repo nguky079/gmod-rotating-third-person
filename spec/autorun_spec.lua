@@ -876,6 +876,30 @@ describe("Rotating Third Person Autorun Logic", function()
             assert.spy(cmd.SetForwardMove).was.called()
         end)
 
+        it("should turn the body to the yaw the stagger addon locks it to", function()
+            _G.wOS = { Stagger = {
+                IsStaggered = function() return true end,
+                GetLockedYaw = function() return 135 end
+            } }
+            RTP.State.PlayerAngles = Angle(0, 0, 0)
+
+            local cmd = moveCmd(0)
+            hooks["CreateMove"](cmd)
+
+            assert.are.equal(135, RTP.State.PlayerAngles.yaw)
+            assert.spy(cmd.SetViewAngles).was.called_with(cmd, RTP.State.PlayerAngles)
+        end)
+
+        it("should let other addons supply the locked yaw through RTP_GetLockedYaw", function()
+            _G.hook.Run = function(event)
+                if event == "RTP_IsBodyLocked" then return true end
+                if event == "RTP_GetLockedYaw" then return -45 end
+            end
+            RTP.State.PlayerAngles = Angle(0, 0, 0)
+            hooks["CreateMove"](moveCmd(0))
+            assert.are.equal(-45, RTP.State.PlayerAngles.yaw)
+        end)
+
         it("should not rotate the body towards the aim while staggered", function()
             staggered(true)
             RTP.State.IsAiming = true
